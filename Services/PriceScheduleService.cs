@@ -1,6 +1,4 @@
 ﻿
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.DependencyInjection;
 using PriceMonitoringSystem.Services;
 
 namespace PriceMonitoringSystem.Services;

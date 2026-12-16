@@ -2,155 +2,139 @@
 using Microsoft.EntityFrameworkCore;
 using PriceMonitoringSystem.Data;
 using PriceMonitoringSystem.Models;
-using System.Net;
 
-namespace PriceMonitoringSystem.Services
+namespace PriceMonitoringSystem.Services;
+
+public class PriceCollector
 {
-    public class PriceCollector
+    private readonly ApplicationDbContext _db;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly ILogger<PriceCollector> _logger;
+
+    private static readonly SemaphoreSlim CollectionLock = new(1, 1);
+
+    public PriceCollector(
+        ApplicationDbContext db,
+        IHttpClientFactory httpClientFactory,
+        ILogger<PriceCollector> logger)
     {
-        private readonly ApplicationDbContext _db;
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly ILogger<PriceCollector> _logger;
+        _db = db;
+        _httpClientFactory = httpClientFactory;
+        _logger = logger;
+    }
 
-        private static readonly SemaphoreSlim CollectionLock = new(1, 1);
-
-        public PriceCollector(
-            ApplicationDbContext db,
-            IHttpClientFactory httpClientFactory,
-            ILogger<PriceCollector> logger)
+    public async Task CollectAllAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (!await CollectionLock.WaitAsync(
+            0, cancellationToken))
         {
-            _db = db;
-            _httpClientFactory = httpClientFactory;
-            _logger = logger;
+            return;
         }
 
-        public async Task CollectAllAsync(
-            CancellationToken cancellationToken = default)
+        try
         {
-            // Не допускаем одновременного запуска нескольких сборов.
-            if (!await CollectionLock.WaitAsync(0, cancellationToken))
+            var links = await _db.ProductStoreLinks
+                .Include(x => x.Product)
+                .Include(x => x.Store)
+                .ToListAsync(cancellationToken);
+
+            var client = _httpClientFactory
+                .CreateClient("PriceCollector");
+
+            foreach (var link in links)
             {
-                _logger.LogWarning("Сбор цен уже выполняется.");
-                return;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
 
-            try
-            {
-                var links = await _db.ProductStoreLinks
-                    .Include(x => x.Product)
-                    .Include(x => x.Store)
-                    .ToListAsync(cancellationToken);
-
-                if (links.Count == 0)
+                try
                 {
-                    _logger.LogInformation(
-                        "Сбор цен не выполнен: ссылки на товары отсутствуют.");
-                    return;
-                }
+                    using var response = await client.GetAsync(
+                        link.Url,
+                        cancellationToken
+                    );
 
-                var client = _httpClientFactory.CreateClient("PriceCollector");
+                    response.EnsureSuccessStatusCode();
 
-                foreach (var link in links)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    string html = await response.Content
+                        .ReadAsStringAsync(cancellationToken);
 
-                    try
+                    decimal? price = PriceParser.ExtractPrice(html);
+
+                    if (!price.HasValue)
                     {
-                        _logger.LogInformation(
-                            "Получение цены: {Product}, магазин {Store}",
-                            link.Product.Name,
-                            link.Store.Name);
-
-                        using var response = await client.GetAsync(
-                            link.Url,
-                            cancellationToken);
-
-                        response.EnsureSuccessStatusCode();
-
-                        var html = await response.Content.ReadAsStringAsync(
-                            cancellationToken);
-
-                        var price = PriceParser.ExtractPrice(html);
-
-                        if (price == null || price <= 0)
-                        {
-                            await WriteLog(
-                                link,
-                                "Ошибка",
-                                "Не удалось определить цену на странице.",
-                                cancellationToken);
-
-                            continue;
-                        }
-
-                        var record = new PriceRecord
-                        {
-                            ProductStoreLinkId = link.Id,
-                            Price = price.Value,
-                            CollectedAt = DateTime.Now
-                        };
-
-                        _db.PriceRecords.Add(record);
-
-                        await WriteLog(
-                            link,
-                            "Успешно",
-                            $"Получена цена: {price.Value:N2} руб.",
-                            cancellationToken);
-
-                        await _db.SaveChangesAsync(cancellationToken);
-
-                        _logger.LogInformation(
-                            "Цена сохранена: {Product}, {Store}, {Price}",
-                            link.Product.Name,
-                            link.Store.Name,
-                            price.Value);
-                    }
-                    catch (OperationCanceledException)
-                        when (cancellationToken.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(
-                            ex,
-                            "Ошибка сбора цены для товара {Product} в магазине {Store}",
-                            link.Product.Name,
-                            link.Store.Name);
-
                         await WriteLog(
                             link,
                             "Ошибка",
-                            ex.Message,
-                            cancellationToken);
+                            "Не удалось обнаружить цену на странице."
+                        );
+
+                        continue;
                     }
+
+                    _db.PriceRecords.Add(new PriceRecord
+                    {
+                        ProductStoreLinkId = link.Id,
+                        Price = price.Value,
+                        CollectedAt = DateTime.Now
+                    });
+
+                    await WriteLog(
+                        link,
+                        "Успешно",
+                        $"Получена цена: {price.Value:N2} руб."
+                    );
+
+                    _logger.LogInformation(
+                        "Получена цена {Price} для {Product} в {Store}",
+                        price.Value,
+                        link.Product.Name,
+                        link.Store.Name
+                    );
                 }
-            }
-            finally
-            {
-                CollectionLock.Release();
+                catch (OperationCanceledException)
+                    when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    await WriteLog(
+                        link,
+                        "Ошибка",
+                        ex.Message
+                    );
+
+                    _logger.LogError(
+                        ex,
+                        "Ошибка сбора цены для {Product} в {Store}",
+                        link.Product.Name,
+                        link.Store.Name
+                    );
+                }
+
+                await _db.SaveChangesAsync(cancellationToken);
             }
         }
-
-        private async Task WriteLog(
-            ProductStoreLink link,
-            string status,
-            string message,
-            CancellationToken cancellationToken)
+        finally
         {
-            var log = new CollectionLog
-            {
-                CreatedAt = DateTime.Now,
-                ProductName = link.Product.Name,
-                StoreName = link.Store.Name,
-                Status = status,
-                Message = message
-            };
-
-            _db.CollectionLogs.Add(log);
-
-            await _db.SaveChangesAsync(cancellationToken);
+            CollectionLock.Release();
         }
+    }
+
+    private async Task WriteLog(
+        ProductStoreLink link,
+        string status,
+        string message)
+    {
+        _db.CollectionLogs.Add(new CollectionLog
+        {
+            CreatedAt = DateTime.Now,
+            ProductName = link.Product.Name,
+            StoreName = link.Store.Name,
+            Status = status,
+            Message = message
+        });
+
+        await _db.SaveChangesAsync();
     }
 }
