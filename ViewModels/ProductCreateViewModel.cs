@@ -12,15 +12,15 @@ public class ProductCreateViewModel
 
     public string? Description { get; set; }
 
-    public string VodoparadUrl { get; set; } = string.Empty;
+    public string SantehMollUrl { get; set; } = string.Empty;
 
-    public string RusklimatUrl { get; set; } = string.Empty;
+    public string EnteroUrl { get; set; } = string.Empty;
 
-    public string DomotexUrl { get; set; } = string.Empty;
-
-    public string Smesitel96Url { get; set; } = string.Empty;
+    public string SatraUrl { get; set; } = string.Empty;
 
     public string SantehnikaOnlineUrl { get; set; } = string.Empty;
 
-    public string GipermarketdomUrl { get; set; } = string.Empty;
+    public string SantehnikaTutUrl { get; set; } = string.Empty;
+
+    public string SantehmagUrl { get; set; } = string.Empty;
 }

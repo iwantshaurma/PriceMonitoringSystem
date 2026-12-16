@@ -19,7 +19,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<ProductStoreLink> ProductStoreLinks =>
         Set<ProductStoreLink>();
 
-    public DbSet<PriceRecord> PriceRecords => Set<PriceRecord>();
+    public DbSet<PriceRecord> PriceRecords =>
+        Set<PriceRecord>();
 
     public DbSet<CollectionLog> CollectionLogs =>
         Set<CollectionLog>();
@@ -53,38 +54,38 @@ public class ApplicationDbContext : DbContext
             new Store
             {
                 Id = 1,
-                Name = "Водопарад",
-                Domain = "vodoparad.ru"
+                Name = "СантехМолл",
+                Domain = "santehmoll.ru"
             },
             new Store
             {
                 Id = 2,
-                Name = "РусКлимат",
-                Domain = "rusklimat.ru"
+                Name = "ENTERO",
+                Domain = "entero.ru"
             },
             new Store
             {
                 Id = 3,
-                Name = "Домотекс",
-                Domain = "domotex.ru"
+                Name = "Сатра",
+                Domain = "satra.ru"
             },
             new Store
             {
                 Id = 4,
-                Name = "Смеситель96",
-                Domain = "smesitel96.ru"
-            },
-            new Store
-            {
-                Id = 5,
                 Name = "Сантехника-Онлайн",
                 Domain = "santehnika-online.ru"
             },
             new Store
             {
+                Id = 5,
+                Name = "Сантехника-Тут",
+                Domain = "santehnika-tut.ru"
+            },
+            new Store
+            {
                 Id = 6,
-                Name = "Гипермаркет Дом",
-                Domain = "gipermarketdom.ru"
+                Name = "Сантехмаг",
+                Domain = "santehmag.ru"
             }
         );
     }

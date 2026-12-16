@@ -40,24 +40,27 @@ public class ProductsController : Controller
     {
         var urls = new[]
         {
-            (1, model.VodoparadUrl),
-            (2, model.RusklimatUrl),
-            (3, model.DomotexUrl),
-            (4, model.Smesitel96Url),
-            (5, model.SantehnikaOnlineUrl),
-            (6, model.GipermarketdomUrl)
+            (StoreId: 1, Url: model.SantehMollUrl),
+            (StoreId: 2, Url: model.EnteroUrl),
+            (StoreId: 3, Url: model.SatraUrl),
+            (StoreId: 4, Url: model.SantehnikaOnlineUrl),
+            (StoreId: 5, Url: model.SantehnikaTutUrl),
+            (StoreId: 6, Url: model.SantehmagUrl)
         };
 
-        // Проверяем заполненные ссылки.
+        var stores = await _db.Stores
+            .ToDictionaryAsync(s => s.Id);
+
+        // Проверка заполненных ссылок.
         foreach (var item in urls)
         {
-            if (string.IsNullOrWhiteSpace(item.Item2))
+            if (string.IsNullOrWhiteSpace(item.Url))
                 continue;
 
             if (!Uri.TryCreate(
-                item.Item2,
-                UriKind.Absolute,
-                out var uri) ||
+                    item.Url.Trim(),
+                    UriKind.Absolute,
+                    out var uri) ||
                 (uri.Scheme != Uri.UriSchemeHttp &&
                  uri.Scheme != Uri.UriSchemeHttps))
             {
@@ -65,28 +68,43 @@ public class ProductsController : Controller
                     string.Empty,
                     "Одна из ссылок имеет некорректный формат."
                 );
-            }
-            else
-            {
-                var store = await _db.Stores.FindAsync(item.Item1);
 
-                if (store == null ||
-                    !uri.Host.EndsWith(
-                        store.Domain,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    ModelState.AddModelError(
-                        string.Empty,
-                        $"Ссылка не соответствует магазину {store?.Name}."
-                    );
-                }
+                continue;
+            }
+
+            if (!stores.TryGetValue(item.StoreId, out var store))
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Не удалось определить магазин. Проверьте базу данных."
+                );
+
+                continue;
+            }
+
+            bool correctDomain =
+                uri.Host.Equals(
+                    store.Domain,
+                    StringComparison.OrdinalIgnoreCase)
+                ||
+                uri.Host.EndsWith(
+                    "." + store.Domain,
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (!correctDomain)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    $"Ссылка не соответствует магазину {store.Name}."
+                );
             }
         }
 
+        // Проверка заполнения формы.
         if (!ModelState.IsValid)
             return View(model);
 
-        if (!urls.Any(x => !string.IsNullOrWhiteSpace(x.Item2)))
+        if (!urls.Any(x => !string.IsNullOrWhiteSpace(x.Url)))
         {
             ModelState.AddModelError(
                 string.Empty,
@@ -96,6 +114,7 @@ public class ProductsController : Controller
             return View(model);
         }
 
+        // Создание товара.
         var product = new Product
         {
             Name = model.Name,
@@ -106,15 +125,16 @@ public class ProductsController : Controller
 
         _db.Products.Add(product);
 
+        // Добавление ссылок на карточки товара.
         foreach (var item in urls)
         {
-            if (string.IsNullOrWhiteSpace(item.Item2))
+            if (string.IsNullOrWhiteSpace(item.Url))
                 continue;
 
             product.StoreLinks.Add(new ProductStoreLink
             {
-                StoreId = item.Item1,
-                Url = item.Item2.Trim()
+                StoreId = item.StoreId,
+                Url = item.Url.Trim()
             });
         }
 
