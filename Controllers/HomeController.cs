@@ -1,32 +1,37 @@
+
 using Microsoft.AspNetCore.Mvc;
-using PriceMonitoringSystem.Models;
-using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using PriceMonitoringSystem.Data;
 
-namespace PriceMonitoringSystem.Controllers
+namespace PriceMonitoringSystem.Controllers;
+
+public class HomeController : Controller
 {
-    public class HomeController : Controller
+    private readonly ApplicationDbContext _db;
+
+    public HomeController(ApplicationDbContext db)
     {
-        private readonly ILogger<HomeController> _logger;
+        _db = db;
+    }
 
-        public HomeController(ILogger<HomeController> logger)
-        {
-            _logger = logger;
-        }
+    public async Task<IActionResult> Index()
+    {
+        ViewBag.ProductCount = await _db.Products.CountAsync();
 
-        public IActionResult Index()
-        {
-            return View();
-        }
+        ViewBag.StoreCount = await _db.Stores.CountAsync();
 
-        public IActionResult Privacy()
-        {
-            return View();
-        }
+        ViewBag.LinkCount = await _db.ProductStoreLinks.CountAsync();
 
-        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
-        {
-            return View(new Product { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-        }
+        ViewBag.PriceCount = await _db.PriceRecords.CountAsync();
+
+        ViewBag.ErrorCount = await _db.CollectionLogs
+            .CountAsync(x => x.Status == "Ошибка");
+
+        ViewBag.LastCollection = await _db.CollectionLogs
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => (DateTime?)x.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        return View();
     }
 }
