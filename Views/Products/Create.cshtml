@@ -1,5 +1,116 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
+﻿@model PriceMonitoringSystem.ViewModels.ProductCreateViewModel
+
 @{
+    ViewData["Title"] = "Добавление товара";
+}
+
+<div class="container mt-4">
+    <h2 class="mb-4">Добавление товара</h2>
+
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3"></div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                Информация о товаре
+            </div>
+
+            <div class="card-body">
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label">
+                        Название товара
+                    </label>
+                    <input asp-for="Name" class="form-control" />
+                    <span asp-validation-for="Name"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Article" class="form-label">
+                        Артикул
+                    </label>
+                    <input asp-for="Article" class="form-control" />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Description" class="form-label">
+                        Описание
+                    </label>
+                    <textarea asp-for="Description"
+                              class="form-control"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                Ссылки на товар в интернет-магазинах
+            </div>
+
+            <div class="card-body">
+                <div class="mb-3">
+                    <label asp-for="VodoparadUrl"
+                           class="form-label">Водопарад</label>
+                    <input asp-for="VodoparadUrl"
+                           class="form-control"
+                           placeholder="https://www.vodoparad.ru/..." />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="RusklimatUrl"
+                           class="form-label">РусКлимат</label>
+                    <input asp-for="RusklimatUrl"
+                           class="form-control"
+                           placeholder="https://www.rusklimat.ru/..." />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="DomotexUrl"
+                           class="form-label">Домотекс</label>
+                    <input asp-for="DomotexUrl"
+                           class="form-control"
+                           placeholder="https://www.domotex.ru/..." />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Smesitel96Url"
+                           class="form-label">Смеситель96</label>
+                    <input asp-for="Smesitel96Url"
+                           class="form-control"
+                           placeholder="https://smesitel96.ru/..." />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="SantehnikaOnlineUrl"
+                           class="form-label">Сантехника-Онлайн</label>
+                    <input asp-for="SantehnikaOnlineUrl"
+                           class="form-control"
+                           placeholder="https://santehnika-online.ru/..." />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="GipermarketdomUrl"
+                           class="form-label">Гипермаркет Дом</label>
+                    <input asp-for="GipermarketdomUrl"
+                           class="form-control"
+                           placeholder="https://gipermarketdom.ru/..." />
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-success">
+            Сохранить товар
+        </button>
+
+        <a asp-action="Index" class="btn btn-secondary">
+            Отмена
+        </a>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
 }
