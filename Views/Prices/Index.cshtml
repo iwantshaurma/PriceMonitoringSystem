@@ -1,5 +1,127 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
+﻿@model IEnumerable<PriceMonitoringSystem.Models.Product>
+
 @{
+    ViewData["Title"] = "Сравнение цен";
 }
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Сравнение цен</h2>
+
+        <form asp-action="Collect" method="post">
+            @Html.AntiForgeryToken()
+
+            <button type="submit" class="btn btn-success">
+                Запустить сбор цен
+            </button>
+        </form>
+    </div>
+
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-info">
+            @TempData["Message"]
+        </div>
+    }
+
+    @foreach (var product in Model)
+    {
+        var allRecords = product.StoreLinks
+            .SelectMany(l => l.PriceRecords)
+            .ToList();
+
+        var minimum = allRecords
+            .OrderBy(r => r.Price)
+            .FirstOrDefault();
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-1">@product.Name</h5>
+                <small class="text-muted">
+                    Артикул: @product.Article
+                </small>
+            </div>
+
+            <div class="card-body">
+                @if (minimum != null)
+                {
+                    var storeName = product.StoreLinks
+                        .First(l => l.Id ==
+                            minimum.ProductStoreLinkId)
+                        .Store.Name;
+
+                    <div class="alert alert-success">
+                        <strong>Минимальная зафиксированная цена:</strong>
+                        @minimum.Price.ToString("N2") руб.
+
+                        <br />
+
+                        <strong>Магазин:</strong> @storeName
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-warning">
+                        Цены пока не получены.
+                    </div>
+                }
+
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Интернет-магазин</th>
+                                <th>Последняя цена</th>
+                                <th>Дата сбора</th>
+                                <th>История</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var link in product.StoreLinks)
+                            {
+                                var latest = link.PriceRecords
+                                    .OrderByDescending(r => r.CollectedAt)
+                                    .FirstOrDefault();
+
+                                <tr>
+                                    <td>
+                                        @link.Store.Name
+                                        <br />
+                                        <a href="@link.Url"
+                                           target="_blank">
+                                            Открыть товар
+                                        </a>
+                                    </td>
+
+                                    <td>
+                                        @if (latest != null)
+                                        {
+                                            @latest.Price.ToString("N2")
+                                            @:руб.
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">
+                                                Нет данных
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <td>
+                                        @(latest?.CollectedAt.ToString(
+                                            "dd.MM.yyyy HH:mm") ?? "—")
+                                    </td>
+
+                                    <td>
+                                        @link.PriceRecords.Count записей
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>

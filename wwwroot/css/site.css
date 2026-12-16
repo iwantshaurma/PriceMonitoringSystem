@@ -20,3 +20,39 @@ html {
 body {
   margin-bottom: 60px;
 }
+
+
+body {
+    background-color: #f5f7fa;
+    color: #263445;
+}
+
+.navbar {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.card {
+    border: none;
+    border-radius: 12px;
+}
+
+.card-header {
+    background-color: #ffffff;
+    font-weight: 600;
+}
+
+.table {
+    vertical-align: middle;
+}
+
+.btn {
+    border-radius: 7px;
+}
+
+h1, h2, h3, h4 {
+    font-weight: 600;
+}
+
+.alert {
+    border-radius: 10px;
+}
